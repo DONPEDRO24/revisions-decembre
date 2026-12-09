@@ -362,7 +362,16 @@ const timer=setTimeout(()=>goLocal('Sauvegarde en ligne indisponible pour le mom
 (async()=>{
   try{
     const c=window.claude;
-    db=c&&c.use?await c.use('db'):null;
+    if(c&&c.use)db=await c.use('db');
+    else{
+      /* Hors de Claude (GitHub Pages) : base Firebase partagée */
+      const FB='https://cdn.jsdelivr.net/npm/firebase@10.12.2/';
+      const ld=src=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
+      await ld(FB+'firebase-app-compat.js');
+      await ld(FB+'firebase-firestore-compat.js');
+      firebase.initializeApp({apiKey:'AIzaSyAMUTFXv0LBGU-FOvlW91nI2PxHj-RWU5w',authDomain:'revisions-2026.firebaseapp.com',projectId:'revisions-2026',storageBucket:'revisions-2026.firebasestorage.app',messagingSenderId:'412007687369',appId:'1:412007687369:web:59b2ddf889581fe38f1918'});
+      db=firebase.firestore();
+    }
     if(!db){clearTimeout(timer);goLocal('Sauvegarde en ligne indisponible ici (connecte-toi à Claude) — les notes restent sur cet appareil.');return}
     db.collection('notes').onSnapshot(snap=>{
       if(snap.metadata&&snap.metadata.fromCache&&mode==='wait'&&!snap.docs.length)return;
