@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Révisions de décembre</title>
+<meta name="claude:search" content="Planning de révision d'examens sur dix jours, avec les créneaux horaires de chaque matière et les examens mis en évidence. Deux personnes notent chaque jour leur maîtrise de chaque matière de 0 à 5, et une grille colorée montre leur progression jour après jour. Chaque soir, la page compare les notes à une note prévue et propose de réorganiser la suite du programme, à valider ou refuser. Ressemble à un agenda d'étudiant ou à un suivi de révisions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, study: clear and encouraging, no noise
+   IDEA a student's exam-week planner: a wall chart of subjects × days plus the day's timetable
+   PICTURE the progression grid: 8 subjects × 10 days, each cell split me / Solal, shaded by rating, exam day marked
+   COLOUR white ground, cobalt #1f3fd1 header band, yellow #ffd84a for "now" and exams, one colour per subject
+   TYPE Figtree 800 + Figtree
+   LAYOUT laptop: band with title + countdown, grid full width, then timetable and ratings side by side; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1320);--ink:light-dark(#121726,#eef0f7);--mute:light-dark(#5d6476,#9aa2b8);--line:light-dark(#e3e6ee,#262c40);--soft:light-dark(#f4f6fb,#171c2c);--band:light-dark(#1f3fd1,#16258a);--now:#ffd84a;--nowink:#2a2100;--blue:light-dark(#1f5fe0,#6d9bff);--ok:light-dark(#1d8f47,#2fae5e);--ko:light-dark(#d23232,#e5534b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--band);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin:0 0 14px;letter-spacing:-.01em}
+.next{background:rgba(255,255,255,.12);border-radius:12px;padding:10px 16px}
+.next b{display:block;font-size:20px}
+.next span{font-size:14px;opacity:.85}
+.status{font-size:13px;color:var(--mute);margin:10px 0 0}
+.scroll{overflow-x:auto}
+.grid{display:grid;grid-template-columns:minmax(9em,13em) repeat(10,minmax(26px,1fr)) minmax(6.5em,8em);gap:3px;align-items:stretch;min-width:560px}
+.grid .h{font-size:13px;color:var(--mute);text-align:center;padding:4px 0;cursor:pointer;border-radius:6px;line-height:1.2}
+.grid .h.sel{background:var(--ink);color:var(--bg)}
+.grid .h.tod{font-weight:800;color:var(--ink)}
+.grid .h.sel.tod{color:var(--bg)}
+.nm{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;padding-right:6px}
+.nm small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--c)}
+.cell{display:grid;grid-template-rows:1fr 1fr;gap:2px;min-height:40px;border-radius:6px;padding:2px;cursor:pointer;background:var(--soft)}
+.cell i{border-radius:4px;background:var(--soft)}
+.cell.sel{outline:2px solid var(--ink);outline-offset:1px}
+.cell.ex{background:var(--now)}
+.cell.ex i{background:color-mix(in srgb,var(--bg) 70%,transparent)}
+.cell.past{background:transparent;opacity:.35}
+.cell.past i{background:repeating-linear-gradient(45deg,var(--line) 0 3px,transparent 3px 6px)}
+.last{font-size:13px;color:var(--mute);display:flex;align-items:center;padding-left:6px;white-space:nowrap}
+.last b{color:var(--ink);font-size:15px;margin:0 3px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin-top:12px}
+.legend .sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.days{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;margin-bottom:16px}
+.days button{scroll-snap-align:start;flex:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:10px 16px;min-height:44px;white-space:nowrap}
+.chip.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.tod{font-weight:800}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.sched{list-style:none;margin:0;padding:0}
+.sched li{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:14px;padding:10px 0;border-top:1px solid var(--line);align-items:baseline}
+.sched .t{font-size:24px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sched .what{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:17px;font-weight:600}
+.sched .dur{font-size:13px;color:var(--mute);font-weight:400;white-space:nowrap}
+.sched li.meal .what,.sched li.meal .t{color:var(--mute);font-weight:400}
+.sched li.meal .t{font-size:18px}
+.sched li.exam{background:var(--now);color:var(--nowink);border-radius:10px;border-color:transparent;padding-inline:10px;margin-inline:-10px}
+.sched li.exam .dur{color:var(--nowink)}
+.sched li.now{box-shadow:inset 4px 0 0 var(--ink);padding-left:12px;border-radius:0 8px 8px 0;background:var(--soft)}
+.sched li.exam.now{background:var(--now)}
+.tag{font-size:13px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--nowink);color:var(--now)}
+.nowtag{font-size:13px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--ink);color:var(--bg)}
+.panel{background:var(--soft);border-radius:16px;padding:18px}
+.panel p{margin:0 0 14px;font-size:15px;color:var(--mute)}
+.rate{padding:12px 0;border-top:1px solid var(--line)}
+.rate:first-of-type{border-top:0}
+.rate .nm{margin-bottom:8px}
+.who{display:grid;grid-template-columns:4em minmax(0,1fr);align-items:center;gap:8px;margin:4px 0}
+.who span{font-size:14px;color:var(--mute)}
+.stars{display:flex;gap:5px}
+.stars button{flex:1 1 0;max-width:44px;height:40px;border-radius:9px;border:1px solid var(--line);background:var(--bg);font-weight:800;font-variant-numeric:tabular-nums}
+.stars button.exp{border:3px solid var(--blue);color:var(--blue)}
+.stars button.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.stars button.on.ko{background:var(--ko);border-color:var(--ko)}
+.stars button.on.exp{box-shadow:0 0 0 3px var(--blue)}
+.prev{margin-left:auto;font-size:14px;font-weight:600;color:var(--blue);white-space:nowrap}
+.prop:empty{display:none}
+.prop{margin-top:16px;padding-top:16px;border-top:2px solid var(--line)}
+.prop h3{font-size:18px;margin:0 0 6px}
+.prop p{margin:0 0 10px}
+.why,.mv{list-style:none;margin:0 0 12px;padding:0}
+.why li{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:15px}
+.why li span:nth-child(2){flex:1}
+.why b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.why .minus{color:var(--ko)}
+.why .plus{color:var(--ok)}
+.mv li{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:10px;padding:7px 10px;background:var(--bg);border-radius:8px;margin-bottom:4px;font-size:15px}
+.mv b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.warn{color:var(--ko)!important;font-size:14px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:44px;padding:10px 20px;border-radius:10px;border:2px solid var(--blue);background:var(--blue);color:#fff;font-weight:800}
+.btn.ghost{background:transparent;color:var(--blue)}
+.btn:disabled{opacity:.5;cursor:wait}
+.modtag{font-size:13px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--blue);color:var(--blue)}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin:-6px 0 10px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.stars button:disabled{opacity:.5;cursor:wait}
+button:focus-visible{outline:3px solid var(--now);outline-offset:2px}
+.hours{list-style:none;padding:0;margin:18px 0 0;font-size:14px;color:var(--mute)}
+.hours li{display:flex;justify-content:space-between;padding:3px 0}
+.hours b{color:var(--ink);font-variant-numeric:tabular-nums}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.sched .t{font-size:20px}.sched li{grid-template-columns:4em minmax(0,1fr)}.grid{grid-template-columns:minmax(7.5em,9em) repeat(10,minmax(22px,1fr)) minmax(5.5em,6em);min-width:0}.nm small{display:none}.grid .h{font-size:12px}}
+@media(prefers-reduced-motion:no-preference){.cell i,.stars button{transition:background .25s}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div>
+      <h1>Révisions de décembre</h1>
+      <p style="margin:6px 0 0;opacity:.85">Du mercredi 9 au vendredi 18 décembre · 8 examens</p>
+    </div>
+    <div class="next" id="next"><b>Prochain examen</b><span>…</span></div>
+  </div>
+</header>
+
+<section class="band" style="padding-bottom:8px">
+  <div class="wrap">
+    <h2>Où on en est, matière par matière</h2>
+    <div class="scroll"><div class="grid" id="grid"></div></div>
+    <div class="legend">
+      <span>Chaque case : en haut Pierre, en bas Solal</span>
+      <span>Plus la couleur est foncée, mieux c'est maîtrisé (0 à 5)</span>
+      <span><i class="sw" style="background:var(--now)"></i>Jour de l'examen</span>
+      <span>Clique une colonne pour voir le jour</span>
+    </div>
+    <p class="status" id="status">Connexion à la sauvegarde…</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="days" id="days" role="tablist" aria-label="Jours"></div>
+    <div class="cols">
+      <div>
+        <h2 id="dayTitle"></h2>
+        <ul class="sched" id="sched"></ul>
+      </div>
+      <div class="panel">
+        <h2>Évaluation du jour</h2>
+        <p id="rateHelp">Notez de 0 (rien vu) à 5 (prêt pour l'examen). Recliquez sur une note pour l'effacer. La note prévue part de 0 et monte avec les heures de révision de l'agenda faites jusqu'au soir de ce jour.</p>
+        <div class="key"><span><i style="border:2px solid var(--blue)"></i>Prévu</span><span><i style="background:var(--ok)"></i>Prévu ou mieux</span><span><i style="background:var(--ko)"></i>En dessous</span></div>
+        <div id="rates"></div>
+        <div class="prop" id="prop"></div>
+        <ul class="hours" id="hours"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const S={
+  eth:{n:'Éthique',ue:'UE 3',co:3,c:'#1f3fd1'},
+  psy:{n:'Psychothérapie enfant-ado',ue:'UE 7',co:1,c:'#d63f6c'},
+  add:{n:'Addictions',ue:'UE 2',co:1,c:'#d97000'},
+  peri:{n:'Périnatalité',ue:'UE 7',co:1,c:'#8a4fd0'},
+  des:{n:'Dessin',ue:'UE 1',co:1,c:'#0e9483'},
+  pha:{n:'Pharmacologie',ue:'UE 2',co:3,c:'#d02b2b'},
+  par:{n:'Troubles de la parentalité',ue:'UE 7',co:3,c:'#2a8f3c'},
+  sui:{n:'Prévention du risque suicidaire',ue:'UE 2',co:1,c:'#a57800'}
+};
+const ORDER=['eth','psy','add','peri','des','pha','par','sui'];
+const P=[{k:'moi',n:'Pierre'},{k:'solal',n:'Solal'}];
+const D=[
+ {d:'2026-12-09',l:'Mer 9',L:'Mercredi 9 décembre',s:[['19:00','20:30','pha'],['20:30','21:15','Dîner'],['21:15','01:30','pha']]},
+ {d:'2026-12-10',l:'Jeu 10',L:'Jeudi 10 décembre',s:[['10:30','13:00','peri'],['13:00','14:00','Déjeuner'],['14:00','17:00','peri'],['17:00','17:30','Pause'],['17:30','20:00','eth'],['20:00','21:00','Dîner'],['21:00','01:30','eth']]},
+ {d:'2026-12-11',l:'Ven 11',L:'Vendredi 11 décembre',s:[['10:30','13:30','par'],['13:30','14:30','Déjeuner'],['14:30','17:30','par'],['17:30','18:00','Pause'],['18:00','20:00','add'],['20:00','21:00','Dîner'],['21:00','01:30','add']]},
+ {d:'2026-12-12',l:'Sam 12',L:'Samedi 12 décembre',s:[['10:30','13:30','psy'],['13:30','14:30','Déjeuner'],['14:30','17:00','psy'],['17:00','17:30','Pause'],['17:30','20:00','peri'],['20:00','21:00','Dîner'],['21:00','01:30','peri']]},
+ {d:'2026-12-13',l:'Dim 13',L:'Dimanche 13 décembre',s:[['10:30','13:30','pha'],['13:30','14:30','Déjeuner'],['14:30','17:30','pha'],['17:30','18:00','Pause'],['18:00','20:00','des'],['20:00','21:00','Dîner'],['21:00','23:30','eth'],['23:30','01:30','Rattrapage facultatif ou sommeil']]},
+ {d:'2026-12-14',l:'Lun 14',L:'Lundi 14 décembre',s:[['10:00','13:00','eth'],['15:30','17:30','x:eth'],['18:30','21:00','psy'],['21:00','22:00','Dîner'],['22:00','01:30','add']]},
+ {d:'2026-12-15',l:'Mar 15',L:'Mardi 15 décembre',s:[['10:00','11:00','psy'],['11:30','13:00','x:psy'],['13:00','14:00','Déjeuner'],['14:00','15:30','add'],['16:00','17:30','x:add'],['18:30','21:00','peri'],['21:00','22:00','Dîner'],['22:00','01:30','des']]},
+ {d:'2026-12-16',l:'Mer 16',L:'Mercredi 16 décembre',s:[['10:00','12:00','peri'],['12:00','13:00','Déjeuner'],['13:00','14:00','des'],['14:30','16:00','x:peri'],['17:00','18:00','x:des'],['19:00','21:00','pha'],['21:00','22:00','Dîner'],['22:00','02:00','pha']]},
+ {d:'2026-12-17',l:'Jeu 17',L:'Jeudi 17 décembre',s:[['10:00','13:00','pha'],['13:00','14:00','Déjeuner'],['14:00','15:00','pha'],['16:00','17:00','x:pha'],['18:00','21:00','par'],['21:00','22:00','Dîner'],['22:00','00:30','par'],['00:30','01:30','sui']]},
+ {d:'2026-12-18',l:'Ven 18',L:'Vendredi 18 décembre',s:[['10:00','10:30','par'],['11:00','12:00','x:par'],['12:00','12:30','Déjeuner'],['12:30','13:00','sui'],['13:30','14:30','x:sui']]}
+];
+const min=t=>{const[h,m]=t.split(':').map(Number);return (h<6?h+24:h)*60+m};
+const dur=(a,b)=>min(b)-min(a);
+const fmtD=m=>{const h=Math.floor(m/60),r=m%60;return h+'h'+(r?String(r).padStart(2,'0'):'')};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const examDay={};
+const exams=[];
+D.forEach(day=>day.s.forEach(([a,b,w])=>{if(w.startsWith('x:')){const k=w.slice(2);examDay[k]=day.d;const[y,mo,dd]=day.d.split('-').map(Number);const[h,m]=a.split(':').map(Number);exams.push({k,at:new Date(y,mo-1,dd,h,m),a,b,day})}}));
+const planned={};
+ORDER.forEach(k=>planned[k]=0);
+D.forEach(day=>day.s.forEach(([a,b,w])=>{if(S[w])planned[w]+=dur(a,b)}));
+/* Note prévue : 0 au départ, puis proportionnelle aux heures de l'agenda faites jusqu'au soir du jour (5 = toutes les heures prévues faites) */
+const doneBy=(k,d)=>{let m=0;D.forEach(x=>{if(x.d<=d)x.s.forEach(([a,b,w])=>{if(w===k)m+=dur(a,b)})});return m};
+const expect=(k,d)=>Math.max(0,Math.min(5,Math.round(5*doneBy(k,d)/planned[k])));
+const planDay=()=>{const n=new Date();if(n.getHours()<6)n.setDate(n.getDate()-1);return key(n)};
+const nowMin=()=>{const n=new Date();let m=n.getHours()*60+n.getMinutes();if(n.getHours()<6)m+=1440;return m};
+const LS='revisions-dec-2026';
+let store={};
+try{store=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){store={}}
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(store))}catch(e){}};
+const today=planDay();
+let sel=D.some(x=>x.d===today)?today:(today<D[0].d?D[0].d:D[D.length-1].d);
+let mode='wait';
+let db=null;
+const val=(d,p,k)=>{const v=store[d]?.[p]?.[k];return typeof v==='number'?v:null};
+/* Réagencements : plans[jour] = {status:'ok'|'no', changes:{jour:[[début,fin,quoi],...]}} */
+const LSP=LS+'-plan';
+let plans={},plansReady=false;
+try{plans=JSON.parse(localStorage.getItem(LSP)||'{}')||{}}catch(e){plans={}}
+const savePlans=()=>{try{localStorage.setItem(LSP,JSON.stringify(plans))}catch(e){}};
+const DK=D.map(x=>x.d);
+const fm=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const r30=m=>Math.max(0,Math.floor(m/30)*30);
+const cleanChanges=o=>{const r={};if(!o||typeof o!=='object')return r;for(const k of Object.keys(o)){if(!DK.includes(k)||!Array.isArray(o[k]))continue;const s=o[k].filter(x=>Array.isArray(x)&&x.length===3&&x.every(y=>typeof y==='string')&&/^\d\d:\d\d$/.test(x[0])&&/^\d\d:\d\d$/.test(x[1])&&x[2].length<=60).map(x=>[x[0],x[1],x[2]]);if(s.length)r[k]=s}return r};
+const eff=before=>{const days=D.map(x=>({...x,s:x.s.map(r=>[...r])}));Object.keys(plans).sort().forEach(pd=>{const p=plans[pd];if(!p||p.status!=='ok'||(before&&pd>=before))return;for(const k of Object.keys(p.changes||{})){const x=days.find(y=>y.d===k);if(x)x.s=p.changes[k].map(r=>[...r])}});return days};
+const RAT='Rattrapage facultatif ou sommeil';
+const lastExamEnd=x=>{let e=-1;x.s.forEach(([a,b,w])=>{if(w.startsWith('x:'))e=Math.max(e,min(b))});return e};
+const free=(x,r)=>{const le=lastExamEnd(x);return le<0||min(r[0])>=le};
+const propose=(d,base)=>{
+  const later=base.filter(x=>x.d>d).map(x=>({...x,s:x.s.map(r=>[...r])}));
+  if(!later.length)return null;
+  const gaps=[];
+  ORDER.forEach(k=>{if(examDay[k]<=d)return;const vs=P.map(p=>val(d,p.k,k)).filter(v=>v!==null);if(!vs.length)return;const a=vs.reduce((s,v)=>s+v,0)/vs.length,e=expect(k,d);gaps.push({k,a,e,g:a-e,given:0,got:0})});
+  if(!gaps.length)return {none:true};
+  const behind=gaps.filter(x=>x.g<=-1).sort((x,y)=>x.g*S[x.k].co-y.g*S[y.k].co);
+  const ahead=gaps.filter(x=>x.g>=1).sort((x,y)=>y.g-x.g);
+  const remain=k=>later.reduce((m,x)=>m+x.s.reduce((n,[a,b,w])=>n+(w===k&&free(x,[a])?dur(a,b):0),0),0);
+  ahead.forEach(x=>{x.sur=r30(Math.min(x.g*planned[x.k]/5,remain(x.k)/2))});
+  const moves=[],touched=new Set();
+  const give=(x,i,t,k,kind)=>{const[a,b,w]=x.s[i],L=dur(a,b);let st=a;if(t>=L){x.s[i]=[a,b,k];t=L}else{st=fm(min(b)-t);x.s.splice(i,1,[a,st,w],[st,b,k])}touched.add(x.d);moves.push({d:x.d,l:x.l,a:st,b,from:w,to:k,t,kind});return t};
+  behind.forEach(bh=>{
+    const k=bh.k,ok=x=>x.d<examDay[k];
+    let need=Math.min(360,r30(-bh.g*planned[k]/5+15));
+    for(const x of later){if(need<30)break;if(!ok(x))continue;const i=x.s.findIndex(r=>r[2]===RAT&&free(x,r));if(i>=0)need-=give(x,i,Math.min(need,dur(x.s[i][0],x.s[i][1])),k,'rat')}
+    for(const dn of ahead){for(const x of later){if(need<30||dn.sur<30)break;if(!ok(x))continue;let i;while(need>=30&&dn.sur>=30&&(i=x.s.findIndex(r=>r[2]===dn.k&&free(x,r)))>=0){const g=give(x,i,Math.min(need,dn.sur,dur(x.s[i][0],x.s[i][1])),k,'from');need-=g;dn.sur-=g;dn.given+=g}}}
+    for(const x of later){if(need<30)break;if(!ok(x)||lastExamEnd(x)<0)continue;const end=Math.max(...x.s.map(r=>min(r[1])));const t=Math.min(need,r30(27*60+30-end));if(t<30)continue;x.s.push([fm(end),fm(end+t),k]);touched.add(x.d);moves.push({d:x.d,l:x.l,a:fm(end),b:fm(end+t),from:'',to:k,t,kind:'ext'});need-=t}
+    bh.left=need>=30?need:0;
+  });
+  moves.forEach(m=>{gaps.find(g=>g.k===m.to).got+=m.t});
+  moves.sort((p,q)=>p.d<q.d?-1:p.d>q.d?1:min(p.a)-min(q.a));
+  const join=s=>s.reduce((o,r)=>{const z=o[o.length-1];if(z&&z[2]===r[2]&&z[1]===r[0])z[1]=r[1];else o.push([...r]);return o},[]);
+  return {gaps,behind,ahead,moves,changes:Object.fromEntries([...touched].map(dd=>[dd,join(later.find(x=>x.d===dd).s)]))};
+};
+const lastVal=(p,k)=>{let v=null,on='';for(const day of D){if(day.d>today&&day.d>sel)break;const x=val(day.d,p,k);if(x!==null){v=x;on=day.l}}return {v,on}};
+const shade=(c,v)=>v===null?'':`color-mix(in srgb, ${c} ${[7,22,40,58,78,100][v]}%, var(--bg))`;
+const grid=document.getElementById('grid');
+const renderGrid=()=>{
+  let h='<div></div>'+D.map(x=>`<div class="h${x.d===sel?' sel':''}${x.d===today?' tod':''}" data-d="${x.d}">${x.l.replace(' ','<br>')}</div>`).join('')+'<div class="h" style="cursor:default">Dernière note</div>';
+  h+=ORDER.map(k=>{
+    const s=S[k],ed=examDay[k];
+    const cells=D.map(x=>{
+      const past=x.d>ed,ex=x.d===ed;
+      const t=`${s.n}, ${x.l} : Pierre ${val(x.d,'moi',k)??'–'}, Solal ${val(x.d,'solal',k)??'–'}`;
+      return `<div class="cell${ex?' ex':''}${past?' past':''}${x.d===sel?' sel':''}" data-d="${x.d}" title="${esc(t)}">${past?'<i></i><i></i>':P.map(p=>`<i style="background:${shade(s.c,val(x.d,p.k,k))}"></i>`).join('')}</div>`;
+    }).join('');
+    const lm=lastVal('moi',k).v,ls=lastVal('solal',k).v;
+    return `<div class="nm" style="--c:${s.c}"><span class="dot"></span><span>${s.n}<small>${s.ue} · coef ${s.co} · ${fmtD(planned[k])} prévues</small></span></div>${cells}<div class="last">Pierre<b>${lm??'–'}</b>Solal<b>${ls??'–'}</b></div>`;
+  }).join('');
+  grid.innerHTML=h;
+};
+const renderDays=()=>{
+  document.getElementById('days').innerHTML=D.map(x=>`<button class="chip${x.d===sel?' sel':''}${x.d===today?' tod':''}" role="tab" aria-selected="${x.d===sel}" data-d="${x.d}">${x.l}${x.d===today?' · aujourd\'hui':''}</button>`).join('');
+};
+const renderSched=()=>{
+  const day=eff().find(x=>x.d===sel);
+  const orig=new Set(D.find(x=>x.d===sel).s.map(r=>r.join('|')));
+  document.getElementById('dayTitle').textContent=day.L+(day.d===today?' (aujourd\'hui)':'');
+  const nm=nowMin();
+  document.getElementById('sched').innerHTML=day.s.map(r=>{
+    const[a,b,w]=r;
+    const isEx=w.startsWith('x:'),k=isEx?w.slice(2):w,sub=S[k];
+    const now=day.d===today&&nm>=min(a)&&nm<min(b);
+    let cls=isEx&&sub?'exam':(sub?'':'meal');
+    if(now)cls+=' now';
+    const label=isEx&&sub?`<span class="tag">Examen</span>${sub.n}`:sub?`<span class="dot" style="--c:${sub.c}"></span>${sub.n}`:esc(w);
+    const mod=!orig.has(r.join('|'))?'<span class="modtag">modifié</span>':'';
+    return `<li class="${cls}"><span class="t">${esc(a)}</span><span class="what">${label}<span class="dur">jusqu'à ${esc(b)} · ${fmtD(dur(a,b))}</span>${mod}${now?'<span class="nowtag">En ce moment</span>':''}</span></li>`;
+  }).join('')+(day.d==='2026-12-18'?'<li class="meal"><span class="t">14:30</span><span class="what">Fin des partiels</span></li>':'');
+};
+const renderRates=()=>{
+  const ks=ORDER.filter(k=>examDay[k]>=sel);
+  const lock=mode==='wait';
+  document.getElementById('rates').innerHTML=ks.length?ks.map(k=>{
+    const s=S[k],ex=examDay[k]===sel,e=expect(k,sel);
+    return `<div class="rate" style="--c:${s.c}"><div class="nm"><span class="dot"></span><span>${s.n}${ex?' <span class="tag" style="background:var(--now);color:var(--nowink)">examen ce jour</span>':''}</span><span class="prev">prévu ${e}/5</span></div>${P.map(p=>{const v=val(sel,p.k,k);return `<div class="who"><span>${p.n}</span><div class="stars" role="group" aria-label="${p.n}, ${s.n}, prévu ${e}">${[0,1,2,3,4,5].map(n=>`<button data-k="${k}" data-p="${p.k}" data-n="${n}" class="${n===e?'exp ':''}${v===n?'on'+(v<e?' ko':''):''}" aria-pressed="${v===n}"${lock?' disabled':''}>${n}</button>`).join('')}</div></div>`}).join('')}</div>`;
+  }).join(''):'<p>Tous les examens sont passés. Bravo à vous deux !</p>';
+  renderProp();
+  const rest=ORDER.filter(k=>examDay[k]>=sel).map(k=>{let m=0;eff().forEach(x=>{if(x.d>=sel)x.s.forEach(([a,b,w])=>{if(w===k)m+=dur(a,b)})});return [k,m]}).filter(r=>r[1]);
+  document.getElementById('hours').innerHTML=rest.length?'<li style="font-weight:600;color:var(--ink)">Révisions prévues à partir de ce jour</li>'+rest.map(([k,m])=>`<li><span>${S[k].n}</span><b>${fmtD(m)}</b></li>`).join(''):'';
+};
+const fA=v=>String(Math.round(v*10)/10).replace('.',',');
+let lastProp=null;
+const renderProp=()=>{
+  const el=document.getElementById('prop');
+  const lock=mode==='wait'||(mode==='db'&&!plansReady);
+  const dis=lock?' disabled':'';
+  const pl=plans[sel];
+  lastProp=null;
+  if(pl){el.innerHTML=`<h3>Réagencement du soir</h3><p>${pl.status==='ok'?'Validé : le programme des jours suivants a été modifié. Les créneaux changés sont marqués « modifié ».':'Refusé : le programme reste tel quel.'}</p>${sel===today?`<button class="btn ghost" data-act="undo"${dis}>Changer d'avis</button>`:''}`;return}
+  if(sel!==today){el.innerHTML='';return}
+  const p=propose(sel,eff(sel));
+  if(!p){el.innerHTML='';return}
+  if(p.none){el.innerHTML='<h3>Réagencement du soir</h3><p>Notez vos matières ce soir : une proposition pour réorganiser la suite du programme apparaîtra ici.</p>';return}
+  if(!p.behind.length){el.innerHTML=`<h3>Réagencement du soir</h3><p>Vous êtes au niveau prévu ou au-dessus partout (moyenne de vos deux notes) : on garde le programme.</p>`;return}
+  lastProp=p;
+  const why=[...p.behind.map(g=>`<li><span class="dot" style="--c:${S[g.k].c}"></span><span>${S[g.k].n} : ${fA(g.a)} pour ${g.e} prévu</span><b class="minus">${g.got?'+'+fmtD(g.got):'—'}</b></li>`),...p.ahead.filter(g=>g.given).map(g=>`<li><span class="dot" style="--c:${S[g.k].c}"></span><span>${S[g.k].n} : ${fA(g.a)} pour ${g.e} prévu</span><b class="plus">−${fmtD(g.given)}</b></li>`)].join('');
+  const mv=p.moves.map(m=>`<li><b>${m.l} ${m.a}–${m.b}</b><span>${m.kind==='ext'?'Soirée prolongée : ':esc(S[m.from]?.n||m.from)+' → '}${S[m.to].n}</span></li>`).join('');
+  const left=p.behind.filter(g=>g.left).map(g=>`${S[g.k].n} (${fmtD(g.left)})`).join(', ');
+  el.innerHTML=`<h3>Réagencement du soir</h3><p>Certaines matières sont en retard sur la note prévue. Voici ce que je propose pour la suite :</p><ul class="why">${why}</ul>${mv?`<ul class="mv">${mv}</ul>`:'<p>Aucun créneau ne peut être déplacé sans pénaliser une autre matière.</p>'}${left?`<p class="warn">Il manquerait encore du temps pour : ${left}.</p>`:''}${mv?`<div class="acts"><button class="btn" data-act="ok"${dis}>Valider</button><button class="btn ghost" data-act="no"${dis}>Refuser</button></div>`:''}`;
+};
+const writePlan=d=>{
+  if(mode!=='db'||!db)return;
+  const id='plan/'+d,pl=plans[d];
+  queue[id]=(queue[id]||Promise.resolve()).then(()=>pl?db.doc(id).set({d,status:pl.status,days:JSON.stringify(pl.changes||{}),at:Date.now()}):db.doc(id).delete()).then(()=>setStatus('Décision enregistrée · partagée entre vous deux')).catch(()=>setStatus("Échec de l'enregistrement en ligne — gardé sur cet appareil"));
+};
+document.getElementById('prop').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]');if(!b||b.disabled)return;
+  const a=b.dataset.act;
+  if(a==='ok'&&lastProp)plans[sel]={status:'ok',changes:lastProp.changes};
+  else if(a==='no')plans[sel]={status:'no',changes:{}};
+  else if(a==='undo')delete plans[sel];
+  else return;
+  savePlans();render();writePlan(sel);
+});
+const renderNext=()=>{
+  const n=new Date(),nx=exams.find(e=>e.at>n);
+  const el=document.getElementById('next');
+  if(!nx){el.innerHTML='<b>Partiels terminés</b><span>Fin le vendredi 18 à 14h30</span>';return}
+  const ms=nx.at-n,dd=Math.floor(ms/864e5),hh=Math.floor(ms%864e5/36e5),mm=Math.floor(ms%36e5/6e4);
+  el.innerHTML=`<b>${S[nx.k].n}</b><span>${nx.day.L.replace(' décembre','')} à ${nx.a.replace(':','h')} · dans ${dd?dd+' j ':''}${hh} h ${String(mm).padStart(2,'0')}</span>`;
+};
+const render=()=>{renderGrid();renderDays();renderSched();renderRates();renderNext()};
+const setStatus=t=>{document.getElementById('status').textContent=t};
+const pick=d=>{sel=d;render()};
+grid.addEventListener('click',e=>{const t=e.target.closest('[data-d]');if(t)pick(t.dataset.d)});
+document.getElementById('days').addEventListener('click',e=>{const t=e.target.closest('[data-d]');if(t){pick(t.dataset.d);t.scrollIntoView({block:'nearest',inline:'nearest'})}});
+document.getElementById('days').addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const i=D.findIndex(x=>x.d===sel)+(e.key==='ArrowRight'?1:-1);if(D[i]){pick(D[i].d);document.querySelector(`#days [data-d="${D[i].d}"]`).focus()}});
+const queue={};
+const writeDoc=(d,p)=>{
+  if(mode!=='db'||!db)return;
+  const id=d+'_'+p,data={date:d,p,r:{...(store[d]?.[p]||{})},at:Date.now()};
+  queue[id]=(queue[id]||Promise.resolve()).then(()=>db.doc('notes/'+id).set(data)).then(()=>setStatus('Enregistré · partagé entre vous deux')).catch(()=>setStatus("Échec de l'enregistrement en ligne — gardé sur cet appareil"));
+};
+document.getElementById('rates').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-k]');if(!b||b.disabled)return;
+  const {k,p}=b.dataset,n=+b.dataset.n;
+  store[sel]=store[sel]||{};store[sel][p]={...(store[sel][p]||{})};
+  if(store[sel][p][k]===n)delete store[sel][p][k];else store[sel][p][k]=n;
+  saveLocal();render();writeDoc(sel,p);
+});
+render();
+setInterval(()=>{renderNext();renderSched()},30000);
+const goLocal=why=>{if(mode!=='wait')return;mode='local';setStatus(why);renderRates()};
+const timer=setTimeout(()=>goLocal('Sauvegarde en ligne indisponible pour le moment — les notes restent sur cet appareil.'),10000);
+(async()=>{
+  try{
+    const c=window.claude;
+    db=c&&c.use?await c.use('db'):null;
+    if(!db){clearTimeout(timer);goLocal('Sauvegarde en ligne indisponible ici (connecte-toi à Claude) — les notes restent sur cet appareil.');return}
+    db.collection('notes').onSnapshot(snap=>{
+      if(snap.metadata&&snap.metadata.fromCache&&mode==='wait'&&!snap.docs.length)return;
+      clearTimeout(timer);
+      const next={};
+      snap.docs.forEach(x=>{const v=x.data();if(v&&typeof v.date==='string'&&(v.p==='moi'||v.p==='solal')&&v.r&&typeof v.r==='object'){const r={};for(const k of ORDER){const n=v.r[k];if(typeof n==='number'&&Number.isInteger(n)&&n>=0&&n<=5)r[k]=n}next[v.date]=next[v.date]||{};next[v.date][v.p]=r}});
+      store=next;saveLocal();
+      if(mode!=='db'){mode='db';setStatus('Sauvegarde partagée active · vos notes à tous les deux sont gardées en ligne')}
+      render();
+    },()=>{clearTimeout(timer);goLocal("Impossible de lire la sauvegarde en ligne — les notes restent sur cet appareil.")});
+    db.collection('plan').onSnapshot(snap=>{
+      if(snap.metadata&&snap.metadata.fromCache&&!plansReady&&!snap.docs.length)return;
+      const next={};
+      snap.docs.forEach(x=>{const v=x.data();if(!v||!DK.includes(v.d)||(v.status!=='ok'&&v.status!=='no'))return;let c={};try{c=cleanChanges(JSON.parse(String(v.days||'{}')))}catch(e){}next[v.d]={status:v.status,changes:c}});
+      plans=next;plansReady=true;savePlans();render();
+    },()=>{});
+  }catch(e){clearTimeout(timer);goLocal('Sauvegarde en ligne indisponible — les notes restent sur cet appareil.')}
+})();
+}
+</script>
+</body>
+</html>
